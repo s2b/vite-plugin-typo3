@@ -9,6 +9,7 @@ import type {
 import {
     addAliases,
     addRollupInputs,
+    enableCssDevSourcemap,
     findEntrypointsInExtensions,
     getDefaultIgnoreList,
     initializePluginConfig,
@@ -51,8 +52,7 @@ export default function typo3extension(
             config.publicDir ??= false;
 
             // Enable source maps for CSS files in dev environment
-            config.css ??= {};
-            config.css.devSourcemap ??= true;
+            enableCssDevSourcemap(config);
 
             // Setup build destination folder
             config.build ??= {};
