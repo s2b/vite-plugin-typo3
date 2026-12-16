@@ -13,6 +13,7 @@ import {
     addFileToWatchIgnoreList,
     addRollupInputs,
     determineAvailableTypo3Extensions,
+    enableCssDevSourcemap,
     findEntrypointsInExtensions,
     getDefaultAllowedOrigins,
     getDefaultIgnoreList,
@@ -105,8 +106,7 @@ export default function typo3project(
             config.publicDir ??= false;
 
             // Enable source maps for CSS files in dev environment
-            config.css ??= {};
-            config.css.devSourcemap ??= true;
+            enableCssDevSourcemap(config);
 
             // Setup build destination folder
             config.build ??= {};

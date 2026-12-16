@@ -4,7 +4,9 @@ import {
     type Alias,
     type AliasOptions,
     type Logger,
+    type UserConfig as ViteUserConfig,
     defaultAllowedOrigins,
+    version as viteVersion,
 } from "vite";
 import { globSync } from "tinyglobby";
 import colors from "picocolors";
@@ -362,4 +364,28 @@ export function updateEnvFile(
     }
     fs.writeFileSync(devServerStatusConfig.envFile, updatedContents);
     return true;
+}
+
+export function enableCssDevSourcemap(
+    config: ViteUserConfig,
+    version: string = viteVersion,
+): void {
+    // TODO remove switch once support for Vite < 8.4 is dropped
+    const [major = 0, minor = 0] = version.split(".").map(Number);
+    const supportsDevSourcemap = major > 8 || (major === 8 && minor >= 4);
+
+    // Fall back to deprecated option for older Vite versions
+    // or if it has been set explicitly by the user
+    if (!supportsDevSourcemap || config.css?.devSourcemap !== undefined) {
+        config.css ??= {};
+        config.css.devSourcemap ??= true;
+        return;
+    }
+
+    config.dev ??= {};
+    config.dev.sourcemap ??= {};
+    // Respect boolean setting by the user
+    if (typeof config.dev.sourcemap === "object") {
+        config.dev.sourcemap.css ??= true;
+    }
 }
