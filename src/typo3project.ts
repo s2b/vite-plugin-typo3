@@ -11,7 +11,7 @@ import type {
 import {
     addAliases,
     addFileToWatchIgnoreList,
-    addRollupInputs,
+    addInputs,
     determineAvailableTypo3Extensions,
     enableCssDevSourcemap,
     findEntrypointsInExtensions,
@@ -147,12 +147,8 @@ export default function typo3project(
                 );
             }
 
-            // Add entrypoints to rollup config while preserving entrypoints that were added manually
-            config.build.rollupOptions ??= {};
-            config.build.rollupOptions.input = addRollupInputs(
-                config.build.rollupOptions.input,
-                entrypoints,
-            );
+            // Add entrypoints to vite config while preserving entrypoints that were added manually
+            addInputs(config, entrypoints);
         },
         configResolved(config) {
             if (!pluginConfig) {

@@ -1,6 +1,13 @@
 import { test, expect, vi } from "vitest";
-import { build, createServer } from "vite";
+import {
+    type InlineConfig,
+    build,
+    createServer,
+    mergeConfig,
+    version as viteVersion,
+} from "vite";
 import typo3 from "../../src";
+import { isViteVersionAtLeast } from "../../src/utils";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,6 +83,73 @@ test("vite build works for TYPO3 project", async () => {
     ).toMatchInlineSnapshot(`"assets/Vendor.entry-[hash].js"`);
     expect((sortedOutput[7] as OutputChunk).code).toContain("Vendor.ts");
 });
+
+async function buildEntryNames(
+    createConfig: (userEntry: string) => InlineConfig,
+): Promise<string[]> {
+    const dir = mkdtempSync(join(tmpdir(), "vite-plugin-typo3-"));
+    const userEntry = join(dir, "UserEntry.js");
+    writeFileSync(userEntry, 'console.log("user entry");');
+    try {
+        const output = (await build(
+            mergeConfig(
+                {
+                    root: join(__dirname, "project"),
+                    plugins: [typo3()],
+                    logLevel: "silent",
+                    build: { write: false },
+                },
+                createConfig(userEntry),
+            ),
+        )) as RolldownOutput;
+
+        return output.output
+            .filter(
+                (chunk): chunk is OutputChunk =>
+                    chunk.type === "chunk" && chunk.isEntry,
+            )
+            .map((chunk) => chunk.name)
+            .sort();
+    } finally {
+        rmSync(dir, { recursive: true });
+    }
+}
+
+const expectedEntryNames = [
+    "Alt.entry",
+    "Main.entry",
+    "Scss.entry",
+    "UserEntry",
+    "Vendor.entry",
+];
+
+test.skipIf(!isViteVersionAtLeast(viteVersion, 8, 2))(
+    "vite build merges entrypoints with top-level input",
+    async () => {
+        expect(
+            await buildEntryNames((userEntry) => ({ input: [userEntry] })),
+        ).toEqual(expectedEntryNames);
+    },
+);
+
+test("vite build merges entrypoints with build.rollupOptions.input", async () => {
+    expect(
+        await buildEntryNames((userEntry) => ({
+            build: { rollupOptions: { input: [userEntry] } },
+        })),
+    ).toEqual(expectedEntryNames);
+});
+
+test.skipIf(!isViteVersionAtLeast(viteVersion, 8, 0))(
+    "vite build merges entrypoints with build.rolldownOptions.input",
+    async () => {
+        expect(
+            await buildEntryNames((userEntry) => ({
+                build: { rolldownOptions: { input: [userEntry] } },
+            })),
+        ).toEqual(expectedEntryNames);
+    },
+);
 
 async function createDevServer(envFile: string) {
     const server = await createServer({

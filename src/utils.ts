@@ -24,6 +24,13 @@ import type {
 // Copied from rollup/rolldown to stay compatible with both
 type InputOption = string | string[] | Record<string, string>;
 
+// Vite < 8.2 has neither top-level input nor rolldownOptions in its types
+// TODO remove once support for Vite < 8.2 is dropped
+type ViteUserConfigWithInput = ViteUserConfig & {
+    input?: InputOption;
+    build?: { rolldownOptions?: { input?: InputOption } };
+};
+
 export function initializePluginConfig<T extends ComposerContext>(
     userConfig: UserConfig,
     root: string,
@@ -263,6 +270,37 @@ export function addRollupInputs(
     return input;
 }
 
+export function addInputs(
+    config: ViteUserConfigWithInput,
+    inputs: string[],
+    version: string = viteVersion,
+): void {
+    // Top-level input is available since Vite 8.2
+    // TODO remove once support for Vite < 8.2 is dropped
+    if (!isViteVersionAtLeast(version, 8, 2)) {
+        config.build ??= {};
+        config.build.rollupOptions ??= {};
+        config.build.rollupOptions.input = addRollupInputs(
+            config.build.rollupOptions.input,
+            inputs,
+        );
+        return;
+    }
+
+    // Vite ignores top-level input if a build input is defined, so entrypoints
+    // need to be added to the build input if the user has defined one
+    // (rollupOptions is an alias for rolldownOptions in Vite 8)
+    if (config.build?.rolldownOptions?.input !== undefined) {
+        config.build.rolldownOptions.input = addRollupInputs(
+            config.build.rolldownOptions.input,
+            inputs,
+        );
+        return;
+    }
+
+    config.input = addRollupInputs(config.input, inputs);
+}
+
 export function addAliases(
     alias: AliasOptions | undefined,
     extensions: Typo3ExtensionContext[],
@@ -371,8 +409,7 @@ export function enableCssDevSourcemap(
     version: string = viteVersion,
 ): void {
     // TODO remove switch once support for Vite < 8.4 is dropped
-    const [major = 0, minor = 0] = version.split(".").map(Number);
-    const supportsDevSourcemap = major > 8 || (major === 8 && minor >= 4);
+    const supportsDevSourcemap = isViteVersionAtLeast(version, 8, 4);
 
     // Fall back to deprecated option for older Vite versions
     // or if it has been set explicitly by the user
@@ -388,4 +425,15 @@ export function enableCssDevSourcemap(
     if (typeof config.dev.sourcemap === "object") {
         config.dev.sourcemap.css ??= true;
     }
+}
+
+export function isViteVersionAtLeast(
+    version: string,
+    major: number,
+    minor: number,
+): boolean {
+    const [actualMajor = 0, actualMinor = 0] = version.split(".").map(Number);
+    return (
+        actualMajor > major || (actualMajor === major && actualMinor >= minor)
+    );
 }
