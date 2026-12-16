@@ -1,9 +1,12 @@
 import { test, expect, vi } from "vitest";
 import {
     type InlineConfig,
+    type ResolvedConfig,
     build,
+    createLogger,
     createServer,
     mergeConfig,
+    resolveConfig,
     version as viteVersion,
 } from "vite";
 import typo3 from "../../src";
@@ -148,6 +151,79 @@ test.skipIf(!isViteVersionAtLeast(viteVersion, 8, 0))(
                 build: { rolldownOptions: { input: [userEntry] } },
             })),
         ).toEqual(expectedEntryNames);
+    },
+);
+
+// TODO remove switch once support for Vite < 8.4 is dropped
+const supportsDevSourcemap = isViteVersionAtLeast(viteVersion, 8, 4);
+
+async function resolveDevConfig(
+    userConfig: InlineConfig,
+): Promise<{ config: ResolvedConfig; warnings: string[] }> {
+    const warnings: string[] = [];
+    const logger = createLogger("silent");
+    logger.warn = (msg) => warnings.push(msg);
+    const config = await resolveConfig(
+        mergeConfig(
+            {
+                root: join(__dirname, "project"),
+                plugins: [typo3()],
+                customLogger: logger,
+            },
+            userConfig,
+        ),
+        "serve",
+    );
+    return { config, warnings };
+}
+
+function cssDevSourcemap(config: ResolvedConfig): boolean {
+    return supportsDevSourcemap
+        ? config.dev.sourcemap.css
+        : config.css.devSourcemap;
+}
+
+test("css sourcemaps are enabled in dev without deprecation warning", async () => {
+    const { config, warnings } = await resolveDevConfig({});
+    expect(cssDevSourcemap(config)).toBe(true);
+    expect(warnings).toEqual([]);
+});
+
+test("css sourcemaps can be disabled with css.devSourcemap", async () => {
+    const { config } = await resolveDevConfig({
+        css: { devSourcemap: false },
+    });
+    expect(cssDevSourcemap(config)).toBe(false);
+});
+
+test.skipIf(!supportsDevSourcemap)(
+    "css sourcemaps can be disabled with dev.sourcemap.css",
+    async () => {
+        const { config, warnings } = await resolveDevConfig({
+            dev: { sourcemap: { css: false } },
+        });
+        expect(config.dev.sourcemap).toEqual({ js: true, css: false });
+        expect(warnings).toEqual([]);
+    },
+);
+
+test.skipIf(!supportsDevSourcemap)(
+    "css sourcemaps are added to partial dev.sourcemap config",
+    async () => {
+        const { config } = await resolveDevConfig({
+            dev: { sourcemap: { js: false } },
+        });
+        expect(config.dev.sourcemap).toEqual({ js: false, css: true });
+    },
+);
+
+test.skipIf(!supportsDevSourcemap)(
+    "css sourcemaps can be disabled with dev.sourcemap",
+    async () => {
+        const { config } = await resolveDevConfig({
+            dev: { sourcemap: false },
+        });
+        expect(config.dev.sourcemap).toEqual({ js: false, css: false });
     },
 );
 

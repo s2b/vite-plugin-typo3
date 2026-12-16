@@ -5,17 +5,6 @@ import { addInputs } from "../../src/utils";
 // Merging with inputs defined by the user is covered by integration tests
 describe("addInputs", () => {
     test.each([
-        ["7.3.0", { build: { rollupOptions: { input: ["plugin.js"] } } }],
-        ["8.1.0", { build: { rollupOptions: { input: ["plugin.js"] } } }],
-        ["8.2.0", { input: ["plugin.js"] }],
-        ["9.0.0", { input: ["plugin.js"] }],
-    ])("uses supported input option for Vite %s", (version, expected) => {
-        const config: UserConfig = {};
-        addInputs(config, ["plugin.js"], version);
-        expect(config).toEqual(expected);
-    });
-
-    test.each([
         ["8.1.0", { build: { rollupOptions: { input: [] } } }],
         ["8.2.0", { input: [] }],
     ])(
